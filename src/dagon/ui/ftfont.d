@@ -52,9 +52,12 @@ struct Glyph
 {
     bool valid;
     GLuint textureId = 0;
-    FT_Glyph ftGlyph = null;
-    int width = 0;
+    int width = 0;  // size of the texture
     int height = 0;
+    int bitmapWidth = 0; // size and position of the character (its bitmap is only kept in the texture)
+    int bitmapHeight = 0;
+    int left = 0;
+    int top = 0;
     FT_Pos advanceX = 0;
 }
 
@@ -376,8 +379,9 @@ final class FreeTypeFont: Font
 
         Delete(img);
 
-        Glyph g = Glyph(true, texId, glyph, width, height, ftFace.glyph.advance.x);
+        Glyph g = Glyph(true, texId, width, height, bitmap.width, bitmap.rows, bitmapGlyph.left, bitmapGlyph.top, ftFace.glyph.advance.x);
         glyphs[code] = g;
+        FT_Done_Glyph(glyph);
 
         return charIndex;
     }
@@ -401,23 +405,20 @@ final class FreeTypeFont: Font
         //if (!glyph.valid)
         //    return 0.0f;
 
-        FT_BitmapGlyph bitmapGlyph = cast(FT_BitmapGlyph)(glyph.ftGlyph);
-        FT_Bitmap bitmap = bitmapGlyph.bitmap;
-
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, glyph.textureId);
         glUniform1i(glyphTextureLoc, 0);
 
-        float chWidth = cast(float)bitmap.width;
-        float chHeight = cast(float)bitmap.rows;
+        float chWidth = cast(float)glyph.bitmapWidth;
+        float chHeight = cast(float)glyph.bitmapHeight;
         float texWidth = cast(float)glyph.width;
         float texHeight = cast(float)glyph.height;
 
         float x = 0.5f / texWidth + chWidth / texWidth;
         float y = 0.5f / texHeight + chHeight / texHeight;
 
-        Vector2f glyphPosition = Vector2f(shift + bitmapGlyph.left, height-bitmapGlyph.top); //-(bitmapGlyph.top - bitmap.rows))
-        Vector2f glyphScale = Vector2f(bitmap.width, bitmap.rows);
+        Vector2f glyphPosition = Vector2f(shift + glyph.left, height-glyph.top); //-(glyph.top - glyph.bitmapHeight))
+        Vector2f glyphScale = Vector2f(glyph.bitmapWidth, glyph.bitmapHeight);
         Vector2f glyphTexcoordScale = Vector2f(x, y);
 
         glUniform2fv(glyphPositionLoc, 1, glyphPosition.arrayof.ptr);
@@ -446,22 +447,19 @@ final class FreeTypeFont: Font
         //if (!glyph.valid)
         //    return 0.0f;
 
-        FT_BitmapGlyph bitmapGlyph = cast(FT_BitmapGlyph)(glyph.ftGlyph);
-        FT_Bitmap bitmap = bitmapGlyph.bitmap;
-
         glBindTexture(GL_TEXTURE_2D, glyph.textureId);
         glUniform1i(glyphTextureLoc, 0);
 
-        float chWidth = cast(float)bitmap.width;
-        float chHeight = cast(float)bitmap.rows;
+        float chWidth = cast(float)glyph.bitmapWidth;
+        float chHeight = cast(float)glyph.bitmapHeight;
         float texWidth = cast(float)glyph.width;
         float texHeight = cast(float)glyph.height;
 
         float x = 0.5f / texWidth + chWidth / texWidth;
         float y = 0.5f / texHeight + chHeight / texHeight;
 
-        Vector2f glyphPosition = Vector2f(float(bitmapGlyph.left)/bitmap.width, height-bitmapGlyph.top); //-(bitmapGlyph.top - bitmap.rows))
-        Vector2f glyphScale = Vector2f(1.0f, bitmap.rows);
+        Vector2f glyphPosition = Vector2f(float(glyph.left)/glyph.bitmapWidth, height-glyph.top); //-(glyph.top - glyph.bitmapHeight))
+        Vector2f glyphScale = Vector2f(1.0f, glyph.bitmapHeight);
         Vector2f glyphTexcoordScale = Vector2f(x, y);
 
         glUniform2fv(glyphPositionLoc, 1, glyphPosition.arrayof.ptr);
